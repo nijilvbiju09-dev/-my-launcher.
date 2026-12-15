@@ -57,6 +57,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:-appl
 .sheet.show{transform:none}.sheet h3{margin:0 0 14px;text-align:center}
 #wg{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
 .wt{flex:0 0 76px;height:130px;border-radius:18px;border:2px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:28px;background:rgba(255,255,255,.18);text-align:center}.wt small{font-size:12px;display:block}
+.cc{padding-top:calc(env(safe-area-inset-top,0px) + 56px)}
+#sb{z-index:45}#sb .p:last-child{pointer-events:auto}
+.ccw{max-width:380px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:80px;gap:12px}
+.cn{grid-area:1/1/3/3;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;border-radius:34px}
+.rb{border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);font-size:24px}.rb.on{background:#0a84ff}.rb[data-k=air].on{background:#ff9500}
+.md{grid-area:1/3/3/5;border-radius:30px;padding:12px;display:flex;flex-direction:column;justify-content:space-between}
+.mt{display:flex;gap:10px;align-items:center}.ma{flex:none;width:42px;height:42px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:20px}
+.mt b,.mt small{display:block;max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.mc{display:flex;justify-content:space-around;font-size:22px}
+.rd{border-radius:42px;display:grid;place-items:center;font-size:26px}.rd.on{background:rgba(255,255,255,.92);color:#111}.rd.lock{background:#ff3b30}
+.vs{border-radius:38px;overflow:hidden;touch-action:none}.vf{position:absolute;left:0;right:0;bottom:0;height:50%;background:rgba(255,255,255,.92)}
+.vs span{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:22px}
+.fc{grid-area:4/1/5/3;border-radius:42px;display:flex;align-items:center;gap:10px;padding:0 22px;font-weight:600}.fc.on{background:linear-gradient(145deg,#8a6cff,#5b3bd6)}
+#cx{display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);padding:calc(env(safe-area-inset-top,0px) + 90px) 22px}#cx.show{display:block}
+.cxb{max-width:380px;margin:0 auto;border-radius:34px;padding:20px;display:grid;gap:16px}.cxb h3{margin:0;text-align:center}
+.xr{display:flex;align-items:center;gap:12px;font-size:20px}.xr span{font-size:14px;width:92px}.xr input{flex:1;accent-color:#fff;height:30px}
+.xt{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-radius:24px}.xt.on{background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(255,255,255,.62));color:#111}
 </style></head>
 <body><div id="ph">
 <div id="sb"><div class="p glass"><b id="tm"></b><span id="sp"></span></div>
@@ -68,11 +85,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:-appl
 <div id="pages"></div><div id="dots"></div><div id="dock" class="glass"></div>
 <div id="ed" class="glass"><button id="bw">🖼 Wallpaper</button><button id="bd">Done</button></div>
 <div id="wp" class="sheet glass"><h3>Wallpaper</h3><div id="wg"></div></div>
+<div id="cc" class="over cc"><div class="ccw">
+<div class="cn glass"><div class="rb" data-k="air">✈️</div><div class="rb" data-k="net">📡</div><div class="rb" data-k="wifi">📶</div><div class="rb" data-k="bt">🔷</div></div>
+<div class="md glass" data-k="media"><div class="mt"><div class="ma">🎵</div><div><b id="mtl">Not Playing</b><small id="mar"></small></div></div><div class="mc"><span data-k="prev">⏮</span><span data-k="play" id="mpl">▶️</span><span data-k="next">⏭</span></div></div>
+<div class="rd glass" data-k="rot" style="grid-area:3/1">🔒</div><div class="rd glass" data-k="cast" style="grid-area:3/2">🖥️</div>
+<div class="vs glass" id="vb" data-s="b" style="grid-area:3/3/5/4"><div class="vf"></div><span>☀️</span></div>
+<div class="vs glass" id="vv" data-s="v" style="grid-area:3/4/5/5"><div class="vf"></div><span>🔊</span></div>
+<div class="fc glass" data-k="dnd">🌙 Focus</div>
+<div class="rd glass" data-k="torch" style="grid-area:5/1">🔦</div><div class="rd glass" data-k="timer" style="grid-area:5/2">⏱️</div><div class="rd glass" data-k="calc" style="grid-area:5/3">🧮</div><div class="rd glass" data-k="cam" style="grid-area:5/4">📷</div>
+<div class="rd glass" data-k="qr" style="grid-area:6/1">▦</div>
+</div><div id="cx"><div class="cxb glass" id="cxb"></div></div></div>
 <div id="fo" class="over"><div class="fbox glass"><input id="ft"><div class="grid" id="fg"></div></div></div>
 </div>
 <script>
 const $=s=>document.querySelector(s),ph=$('#ph'),pg=$('#pages'),dk=$('#dock'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const AN=window.Android||{apps:()=>JSON.stringify(['Phone','Chrome','Messages','Camera','Photos','Maps','Music','WhatsApp','Instagram','YouTube','Gmail','Settings','Clock','Calculator','Notes','Calendar','Spotify','Racing Game','Files','Contacts','Netflix','Gallery','Uber','Wallet'].map(n=>({n,p:'demo.'+n.toLowerCase().replace(/ /g,''),c:-1}))),icon:()=>'',launch:p=>console.log(p),status:()=>JSON.stringify({b:87,c:0,w:3,bt:1,s:3,rx:Date.now()*40})};
+const AN=window.Android||{apps:()=>JSON.stringify(['Phone','Chrome','Messages','Camera','Photos','Maps','Music','WhatsApp','Instagram','YouTube','Gmail','Settings','Clock','Calculator','Notes','Calendar','Spotify','Racing Game','Files','Contacts','Netflix','Gallery','Uber','Wallet'].map(n=>({n,p:'demo.'+n.toLowerCase().replace(/ /g,''),c:-1}))),icon:()=>'',launch:p=>console.log(p),panel:()=>{},torch:()=>{},vol:()=>50,setVol:()=>{},setBright:()=>{},ccState:()=>JSON.stringify({air:0,rot:1,dnd:0,abr:0,br:60,vm:50,vr:40,va:70,vn:30}),setRot:()=>{},setAutoBright:()=>{},dnd:()=>1,media:()=>{},nowPlaying:()=>JSON.stringify({ok:0}),status:()=>JSON.stringify({b:87,c:0,w:3,bt:1,s:3,rx:Date.now()*40})};
 function cat(a){if(a.c===0)return'Games';const p=(a.p+' '+a.n).toLowerCase(),m=[[/whatsapp|instagram|facebook|telegram|snapchat|twitter|messenger|signal|discord|linkedin|reddit|threads|wechat|tiktok|sharechat|moj/,'Social'],[/game|pubg|freefire|ludo|minecraft|roblox|clash|candy|supercell|bgmi|carrom/,'Games'],[/camera|photo|gallery|snapseed|lightroom|picsart|canva|vsco|capcut|inshot/,'Photography'],[/youtube|netflix|spotify|music|prime|hotstar|cinema|video|player|podcast|gaana|wynk|zee5/,'Entertainment'],[/maps|uber|ola|rapido|irctc|redbus|makemytrip|goibibo|travel|flight|metro|cab/,'Travel'],[/pay|bank|wallet|upi|phonepe|paytm|gpay|finance|invest|groww|zerodha|cred/,'Finance'],[/amazon|flipkart|myntra|meesho|shop|swiggy|zomato|blinkit|zepto|ajio|store/,'Shopping'],[/news|times|hindu|inshorts|dailyhunt/,'News'],[/doc|sheet|slide|office|word|excel|drive|notes|keep|mail|gmail|calendar|zoom|meet|teams|slack|outlook|pdf|notion|todo/,'Productivity']];for(const[r,c]of m)if(r.test(p))return c;return['Games','Entertainment','Entertainment','Photography','Social','News','Travel','Productivity'][a.c]||'Utilities'}
 const A={};JSON.parse(AN.apps()).forEach(a=>{if(a.p!=='com.alan.launcher')A[a.p]={id:a.p,n:a.n,c:cat(a)}});
 const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
@@ -103,7 +130,7 @@ const rl=()=>{const v=q.value.toLowerCase();let l='';ll.innerHTML=Object.values(
 const list=on=>{lc.style.display=on?'none':'';ll.style.display=x.style.display=on?'block':'none';if(on)rl()};
 q.onfocus=()=>list(1);q.oninput=rl;x.onclick=()=>{q.value='';q.blur();list(0)};list(0)}
 function openO(t,ids,i){$('#ft').value=t;$('#ft').readOnly=i==null;$('#fg').innerHTML=ids.map(id=>app(id,1)).join('');$('#fo').classList.add('show');fi=i;fillIcons()}
-const closeO=()=>{$('#fo').classList.remove('show');fi=null};
+const closeO=()=>{$('#fo').classList.remove('show');$('#cc').classList.remove('show');fi=null};
 $('#ft').onchange=()=>{if(fi!=null&&typeof L.f[fi]=='object'){L.f[fi].f=$('#ft').value||'Folder';draw()}};
 const setEdit=v=>{edit=v;ph.classList.toggle('edit',!!v)};
 const closeWP=()=>$('#wp').classList.remove('show');
@@ -143,17 +170,51 @@ $('#fo').addEventListener('pointerdown',e=>{const a=e.target.closest('.app[data-
 ['pointerup','pointercancel','pointermove'].forEach(v=>$('#fo').addEventListener(v,()=>clearTimeout(ot)));
 /* taps */
 ph.addEventListener('click',e=>{if(!tapOK)return;const t=e.target;
+if(t.closest('#sb .p:last-child')){openCC();return}
 if($('#wp').classList.contains('show')&&!t.closest('#wp')){closeWP();return}
 if(t.closest('#wp')){const w=t.closest('[data-w]');if(w)setWP(WP[w.dataset.w]);return}
 if(t.id=='bw'){$('#wp').classList.add('show');return}if(t.id=='bd'){setEdit(0);return}
 if($('#fo').classList.contains('show')&&!t.closest('.fbox')){closeO();return}
+if($('#cc').classList.contains('show')){ccTap(t);return}
 const a=t.closest('.app');
-if(a){if(a.dataset.f){const i=+a.dataset.i;openO(L.f[i].f,L.f[i].i,i)}else if(!edit||a.closest('#fo')){AN.launch(a.dataset.id);closeO()}return}
+if(a){if(a.dataset.f){const i=+a.dataset.i;openO(L.f[i].f,L.f[i].i,i)}else if(!edit||a.closest('.over')){AN.launch(a.dataset.id);closeO()}return}
 const m=t.closest('[data-c]');if(m&&!edit)openO(m.dataset.c,G[m.dataset.c],null)});
+/* control centre */
+let ST={w:-1,bt:0,s:0},S={},TO=false,MOK=0,ty=null,tx=0,ccp=null;
+const pj=f=>{try{return JSON.parse(f())}catch(e){return{}}};
+function setSl(k,n,send){const el=$(k=='b'?'#vb':'#vv');el.dataset.v=n;el.querySelector('.vf').style.height=n+'%';if(send&&Math.abs(n-(el._l||-9))>=2){el._l=n;k=='b'?AN.setBright(Math.round(n)):AN.setVol('m',Math.round(n))}}
+function mediaUp(){const m=pj(AN.nowPlaying);MOK=m.ok;$('#mtl').textContent=m.ok&&m.t?m.t:'Not Playing';$('#mar').textContent=m.ok?(m.a||''):'Tap to allow';$('#mpl').textContent=m.p?'⏸':'▶️'}
+function syncCC(){S=pj(AN.ccState);const set=(k,on,c)=>$('#cc [data-k='+k+']').classList.toggle(c||'on',!!on);
+set('air',S.air);set('wifi',ST.w>=0);set('bt',ST.bt);set('net',ST.w<0&&ST.s>0);set('rot',S.rot==0,'lock');set('dnd',S.dnd);set('torch',TO);
+setSl('b',S.br||0);setSl('v',S.vm||0);mediaUp()}
+function openCC(){if(document.querySelector('.over.show,.sheet.show'))return;syncCC();$('#cc').classList.add('show')}
+setInterval(()=>{if($('#cc').classList.contains('show')&&!$('#cx').classList.contains('show'))mediaUp()},2000);
+function openX(k){const M={m:'vm',r:'vr',a:'va',n:'vn',b:'br'};
+const R=(s,i,l)=>`<div class="xr">${i}<span>${l}</span><input type="range" min="0" max="100" data-s="${s}" value="${S[M[s]]||0}"></div>`;
+const T=(c,l,on)=>`<div class="xt glass ${on?'on':''}" data-k="${c}">${l}<b>${on?'On':'Off'}</b></div>`;
+$('#cxb').innerHTML=k=='b'?`<h3>Brightness</h3>${R('b','☀️','')}${T('abr','Auto-brightness',S.abr)}${T('arot','Auto-rotation',S.rot)}`:`<h3>Volume</h3>${R('m','🔊','Media')}${R('r','🔔','Ringtone')}${R('a','⏰','Alarm')}${R('n','💬','Notifications')}`;
+tapOK=0;setTimeout(()=>tapOK=1,450);$('#cx').classList.add('show')}
+$('#cxb').addEventListener('input',e=>{const s=e.target.dataset.s,v=+e.target.value;if(s=='b')AN.setBright(v);else AN.setVol(s,v)});
+function ccTap(t){
+if(t.closest('#cxb')){const x=t.closest('.xt');if(x){const k=x.dataset.k,on=!x.classList.contains('on');if(k=='abr'){AN.setAutoBright(on);S.abr=on?1:0}else{AN.setRot(on);S.rot=on?1:0}x.classList.toggle('on',on);x.querySelector('b').textContent=on?'On':'Off'}return}
+if(t.closest('#cx')){$('#cx').classList.remove('show');syncCC();return}
+if(!t.closest('.ccw')){closeO();return}
+const d=t.closest('[data-k]');if(!d)return;const k=d.dataset.k;
+if(k=='torch'){TO=!TO;AN.torch(TO);d.classList.toggle('on',TO)}
+else if(k=='rot'){const on=S.rot==0;AN.setRot(on);S.rot=on?1:0;d.classList.toggle('lock',!on)}
+else if(k=='dnd'){const r=AN.dnd();if(r>=0)d.classList.toggle('on',r==1)}
+else if(k=='prev'||k=='play'||k=='next'){AN.media(k);setTimeout(mediaUp,600)}
+else if(k=='media'){if(!MOK)AN.panel('nls')}
+else{AN.panel(k);closeO()}}
+$('#cc').addEventListener('pointerdown',e=>{const v=e.target.closest('.vs');if(!v)return;const k=v.dataset.s,st={y:e.clientY,v:+v.dataset.v||0,m:0,k};ccp=st;st.t=setTimeout(()=>{if(!st.m){st.lp=1;openX(k)}},450);try{v.setPointerCapture(e.pointerId)}catch(x){}});
+$('#cc').addEventListener('pointermove',e=>{if(!ccp)return;if(Math.abs(ccp.y-e.clientY)>6)ccp.m=1;if(ccp.m&&!ccp.lp){const h=$(ccp.k=='b'?'#vb':'#vv').getBoundingClientRect().height;setSl(ccp.k,Math.max(0,Math.min(100,ccp.v+(ccp.y-e.clientY)/h*100)),1)}});
+const ccEnd=()=>{if(ccp){clearTimeout(ccp.t);ccp=null}};addEventListener('pointerup',ccEnd);addEventListener('pointercancel',ccEnd);
+ph.addEventListener('touchstart',e=>{const t=e.touches[0];ty=t.clientY<140&&!edit&&!dr?t.clientY:null;tx=t.clientX},{passive:true});
+ph.addEventListener('touchmove',e=>{if(ty==null)return;const t=e.touches[0];if(t.clientY-ty>60&&Math.abs(t.clientX-tx)<80){ty=null;openCC()}},{passive:true});
 /* status bar */
 let lr=0,lt2=Date.now();
 function clock(){const d=new Date();if($('#w1')){$('#w1').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/ ?[AP]M/i,'');$('#w2').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}}
-function st(){let s;try{s=JSON.parse(AN.status())}catch(e){return}
+function st(){let s;try{s=JSON.parse(AN.status())}catch(e){return}ST=s;
 const n=Date.now(),sp=lr?Math.max(0,(s.rx-lr)/((n-lt2)/1000)):0;lr=s.rx;lt2=n;
 const f=sp>=1048576?(sp/1048576).toFixed(1)+' MB/s':Math.round(sp/1024)+' KB/s';
 $('#tm').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/ ?[AP]M/i,'');$('#sp').textContent=f;

@@ -48,6 +48,8 @@ cat > app/src/main/AndroidManifest.xml <<'EOF'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+  <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
   <queries>
     <intent>
       <action android:name="android.intent.action.MAIN"/>
@@ -74,6 +76,15 @@ cat > app/src/main/AndroidManifest.xml <<'EOF'
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity>
+    <service
+        android:name=".NLS"
+        android:exported="true"
+        android:label="Launcher"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService"/>
+      </intent-filter>
+    </service>
   </application>
 </manifest>
 EOF
@@ -85,9 +96,20 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.provider.AlarmClock
+import android.provider.MediaStore
+import android.view.KeyEvent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
@@ -238,6 +260,180 @@ class MainActivity : Activity() {
             if (i != null) startActivity(i)
         }
 
+        private var torchId: String? = null
+        private var askedWrite = false
+
+        @JavascriptInterface
+        fun panel(k: String) {
+            try {
+                val i: Intent = when (k) {
+                    "timer" -> Intent(AlarmClock.ACTION_SHOW_TIMERS)
+                    "calc" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
+                    "cam" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                    "qr" -> Intent(Intent.ACTION_VIEW, Uri.parse("google://lens"))
+                    "wifi" -> Intent(if (Build.VERSION.SDK_INT >= 30) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS)
+                    "net" -> Intent(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIRELESS_SETTINGS)
+                    "bt" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                    "air" -> Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+                    "cast" -> Intent(Settings.ACTION_CAST_SETTINGS)
+                    "nls" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    else -> Intent(Settings.ACTION_SETTINGS)
+                }
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    startActivity(i)
+                } catch (e: Exception) {
+                    if (k == "qr") {
+                        val c = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                        c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(c)
+                    }
+                }
+            } catch (e: Exception) { }
+        }
+
+        @JavascriptInterface
+        fun torch(on: Boolean) {
+            try {
+                val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                val id = torchId ?: cm.cameraIdList.firstOrNull {
+                    cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                }
+                torchId = id
+                if (id != null) cm.setTorchMode(id, on)
+            } catch (e: Exception) { }
+        }
+
+        private fun sid(k: String): Int = when (k) {
+            "r" -> AudioManager.STREAM_RING
+            "a" -> AudioManager.STREAM_ALARM
+            "n" -> AudioManager.STREAM_NOTIFICATION
+            else -> AudioManager.STREAM_MUSIC
+        }
+
+        private fun w(): Boolean {
+            if (Settings.System.canWrite(this@MainActivity)) return true
+            if (!askedWrite) {
+                askedWrite = true
+                val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName))
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+            }
+            return false
+        }
+
+        @JavascriptInterface
+        fun vol(k: String): Int {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            return am.getStreamVolume(sid(k)) * 100 / maxOf(1, am.getStreamMaxVolume(sid(k)))
+        }
+
+        @JavascriptInterface
+        fun setVol(k: String, p: Int) {
+            try {
+                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                am.setStreamVolume(sid(k), p * am.getStreamMaxVolume(sid(k)) / 100, 0)
+            } catch (e: Exception) { }
+        }
+
+        @JavascriptInterface
+        fun setBright(p: Int) {
+            try {
+                if (w()) {
+                    Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                    Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, maxOf(1, p * 255 / 100))
+                }
+            } catch (e: Exception) { }
+        }
+
+        @JavascriptInterface
+        fun setAutoBright(on: Boolean) {
+            try {
+                if (w()) Settings.System.putInt(
+                    contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                )
+            } catch (e: Exception) { }
+        }
+
+        @JavascriptInterface
+        fun setRot(on: Boolean) {
+            try {
+                if (w()) Settings.System.putInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 1 else 0)
+            } catch (e: Exception) { }
+        }
+
+        @JavascriptInterface
+        fun dnd(): Int {
+            return try {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (!nm.isNotificationPolicyAccessGranted) {
+                    val i = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(i)
+                    -1
+                } else if (nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL) {
+                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                    1
+                } else {
+                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                    0
+                }
+            } catch (e: Exception) { -1 }
+        }
+
+        @JavascriptInterface
+        fun media(c: String) {
+            try {
+                val code = when (c) {
+                    "prev" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                    "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
+                    else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                }
+                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            } catch (e: Exception) { }
+        }
+
+        @JavascriptInterface
+        fun nowPlaying(): String {
+            val o = JSONObject()
+            o.put("ok", 1)
+            try {
+                val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+                val c = msm.getActiveSessions(ComponentName(this@MainActivity, NLS::class.java)).firstOrNull()
+                if (c != null) {
+                    val m = c.metadata
+                    o.put("t", m?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "")
+                    o.put("a", m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "")
+                    o.put("p", if (c.playbackState?.state == PlaybackState.STATE_PLAYING) 1 else 0)
+                }
+            } catch (e: SecurityException) {
+                o.put("ok", 0)
+            } catch (e: Exception) { }
+            return o.toString()
+        }
+
+        @JavascriptInterface
+        fun ccState(): String {
+            val o = JSONObject()
+            fun g(d: Int, f: () -> Int): Int = try { f() } catch (e: Exception) { d }
+            o.put("air", g(0) { Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) })
+            o.put("rot", g(1) { Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) })
+            o.put("abr", g(0) { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) })
+            o.put("br", g(50) { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) * 100 / 255 })
+            o.put("dnd", g(0) {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL) 0 else 1
+            })
+            o.put("vm", vol("m"))
+            o.put("vr", vol("r"))
+            o.put("va", vol("a"))
+            o.put("vn", vol("n"))
+            return o.toString()
+        }
+
         @Suppress("DEPRECATION")
         @JavascriptInterface
         fun status(): String {
@@ -269,4 +465,12 @@ class MainActivity : Activity() {
         }
     }
 }
+EOF
+
+cat > app/src/main/java/com/alan/launcher/NLS.kt <<'EOF'
+package com.alan.launcher
+
+import android.service.notification.NotificationListenerService
+
+class NLS : NotificationListenerService()
 EOF
