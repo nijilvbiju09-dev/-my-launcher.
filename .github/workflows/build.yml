@@ -1,23 +1,121 @@
-name: Build launcher APK
+name: Build APK
 on:
-  workflow_dispatch:
   push:
     branches: [main]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-      - run: bash setup.sh
-      - run: gradle assembleDebug --no-daemon
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install --legacy-peer-deps
+      - run: npm uninstall @capacitor-community/media --legacy-peer-deps
+      - run: npx cap add android
+      - name: Add native photo reader
+        run: |
+          D=android/app/src/main/java/com/foursteries/gallery
+          mkdir -p $D
+          cat > $D/MainActivity.java <<'EOF'
+          package com.foursteries.gallery;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override public void onCreate(Bundle b) {
+              registerPlugin(DeviceMediaPlugin.class);
+              super.onCreate(b);
+            }
+          }
+          EOF
+          cat > $D/DeviceMediaPlugin.java <<'EOF'
+          package com.foursteries.gallery;
+          import android.Manifest;
+          import android.content.ContentUris;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.MediaStore;
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.PermissionState;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
+          @CapacitorPlugin(name = "DeviceMedia", permissions = {
+            @Permission(alias = "media", strings = {Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}),
+            @Permission(alias = "legacy", strings = {Manifest.permission.READ_EXTERNAL_STORAGE})
+          })
+          public class DeviceMediaPlugin extends Plugin {
+            private String alias() { return Build.VERSION.SDK_INT >= 33 ? "media" : "legacy"; }
+            @com.getcapacitor.PluginMethod
+            public void getMedias(PluginCall call) {
+              if (getPermissionState(alias()) != PermissionState.GRANTED) {
+                requestPermissionForAlias(alias(), call, "afterPerm");
+                return;
+              }
+              list(call);
+            }
+            @PermissionCallback
+            private void afterPerm(PluginCall call) {
+              if (getPermissionState(alias()) == PermissionState.GRANTED) list(call);
+              else call.reject("Permission denied");
+            }
+            private void list(PluginCall call) {
+              int max = call.getInt("quantity", 1000);
+              JSArray arr = new JSArray();
+              Uri uri = MediaStore.Files.getContentUri("external");
+              String[] proj = {MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE};
+              String sel = MediaStore.Files.FileColumns.MEDIA_TYPE + "=" + MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+                + " OR " + MediaStore.Files.FileColumns.MEDIA_TYPE + "=" + MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO;
+              try (Cursor c = getContext().getContentResolver().query(uri, proj, sel, null, MediaStore.Files.FileColumns.DATE_ADDED + " DESC")) {
+                while (c != null && c.moveToNext() && arr.length() < max) {
+                  long id = c.getLong(0);
+                  boolean video = c.getInt(1) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO;
+                  Uri base = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                  String u = ContentUris.withAppendedId(base, id).toString();
+                  JSObject o = new JSObject();
+                  o.put("identifier", u);
+                  o.put("data", u);
+                  arr.put(o);
+                }
+              } catch (Exception e) {
+                call.reject("Read failed: " + e.getMessage());
+                return;
+              }
+              JSObject r = new JSObject();
+              r.put("medias", arr);
+              call.resolve(r);
+            }
+          }
+          EOF
+      - name: Point web code at the new reader
+        run: |
+          python3 - <<'PY'
+          p='www/index.html'
+          s=open(p).read()
+          s=s.replace('C.Plugins.Media','C.Plugins.DeviceMedia')
+          s=s.replace('/\\.(mp4|mov|3gp|webm|mkv)$/i.test(full||"")','/\\/video\\/media\\//.test(full||"")')
+          open(p,'w').write(s)
+          PY
+      - name: Add storage permissions
+        run: |
+          sed -i 's|<application|<uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - run: npx cap sync android
+      - name: Build APK (retries on download limits)
+        run: |
+          cd android && chmod +x gradlew
+          for i in 1 2 3 4; do
+            ./gradlew assembleDebug && exit 0
+            echo "Attempt $i failed, waiting 60s..."
+            sleep 60
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
-          name: launcher-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: gallery-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
